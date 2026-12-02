@@ -20,6 +20,7 @@ bruce_spec(
   intercept_prior = c(NA, 0.001),
   covariate_prec = 1/4,
   bias_prec = 1/9,
+  background_bias = FALSE,
   int_strategy = "ccd",
   strategy = NULL,
   on_collapse = c("retry_then_fix", "fix", "warn", "none"),
@@ -67,6 +68,17 @@ uses the mean of reference observations.}
 
 \item{covariate_prec, bias_prec}{Prior precision of covariate and network
 offset coefficients (mean 0).}
+
+\item{background_bias}{Estimate an offset of the background product
+(e.g. ERA5-Land) relative to the reference networks, like the offset of a
+biased network, instead of treating the background as unbiased. Default
+\code{FALSE} (the original model). Useful when the background is
+systematically off: in Rio de Janeiro ERA5-Land dew point is 0.5-0.9 C
+drier than the reference stations and ERA5-Land temperature colder, which
+pulled the maps towards the background. The offset is identified by the
+reference networks; its prior is that of the network offsets
+(\code{bias_prec}). It changes the level of the maps, not the hyperparameters,
+so a theta borrowed with or without it stays valid.}
 
 \item{int_strategy}{INLA integration over the hyperparameters: \code{"ccd"}
 (default, as in the Rio de Janeiro application), \code{"eb"} (empirical Bayes:

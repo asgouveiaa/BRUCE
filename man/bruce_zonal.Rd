@@ -4,7 +4,14 @@
 \alias{bruce_zonal}
 \title{Aggregate predictions over zones}
 \usage{
-bruce_zonal(pred, zones, id_col, weights = NULL, probs = c(0.05, 0.95))
+bruce_zonal(
+  pred,
+  zones,
+  id_col,
+  weights = NULL,
+  probs = c(0.05, 0.95),
+  thresholds = NULL
+)
 }
 \arguments{
 \item{pred}{A \code{bruce_prediction}.}
@@ -18,10 +25,15 @@ Resampled to the prediction grid by averaging, so only relative
 weights within a zone matter.}
 
 \item{probs}{Quantiles of the zonal mean (only with samples).}
+
+\item{thresholds}{Optional values: for each, the probability that the
+zonal mean is at or above it (only with samples). For a heat index from
+\code{\link[=bruce_heat_index]{bruce_heat_index()}}, its own thresholds are used by default.}
 }
 \value{
 A tibble with one row per zone and date: \code{mean} and, with
-samples, \code{sd} and the requested quantiles of the zonal mean.
+samples, \code{sd}, the requested quantiles of the zonal mean and, with
+\code{thresholds}, one column \verb{p_ge_<value>} per threshold.
 }
 \description{
 Weighted zonal means (e.g. population-weighted exposure by neighbourhood

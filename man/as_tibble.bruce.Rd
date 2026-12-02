@@ -3,15 +3,19 @@
 \name{as_tibble.bruce}
 \alias{as_tibble.bruce}
 \alias{as_tibble.bruce_prediction}
+\alias{as_tibble.bruce_heat_index}
 \alias{as_tibble.bruce_decomposition}
 \title{Prediction or decomposition as a long table}
 \usage{
 \method{as_tibble}{bruce_prediction}(x, ...)
 
+\method{as_tibble}{bruce_heat_index}(x, ...)
+
 \method{as_tibble}{bruce_decomposition}(x, ...)
 }
 \arguments{
-\item{x}{A \code{bruce_prediction} (from \code{\link[=bruce_predict]{bruce_predict()}}) or a
+\item{x}{A \code{bruce_prediction} (from \code{\link[=bruce_predict]{bruce_predict()}}), a
+\code{bruce_heat_index} (from \code{\link[=bruce_heat_index]{bruce_heat_index()}}) or a
 \code{bruce_decomposition} (from \code{\link[=bruce_decompose]{bruce_decompose()}}).}
 
 \item{...}{Unused.}
@@ -22,6 +26,9 @@ projection) and \code{date}, plus
 \itemize{
 \item for a prediction: \code{mean} and, when posterior samples were drawn, \code{sd}
 and one column per quantile (\code{q0.05}, \code{q0.95}, ...);
+\item for a heat index: the same, plus one column per threshold with the
+probability of reaching it (\code{p_ge_36}, ...) and the most probable
+\code{class} (a factor);
 \item for a decomposition: \code{total}, \code{covariates}, \code{field} and one column per
 covariate's contribution (\code{cov_elev}, ...).
 }

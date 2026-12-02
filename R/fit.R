@@ -101,6 +101,10 @@ bruce_fit <- function(d, mesh, spec = bruce_spec(), window = NULL, theta_init = 
   }
 
   fit <- run(theta_init)
+  # With the hyperparameters fixed, some INLA versions return no mode at all:
+  # keep the values used (with their names), which later steps read (borrowing
+  # this fit again, station sd for observation-scale scores).
+  if (fix_theta && !is.null(theta_init) && !length(fit$mode$theta)) fit$mode$theta <- theta_init
   if (!is.null(theta_init) && length(fit$mode$theta) != length(theta_init)) {
     stop(sprintf(paste0("`theta_init` has %d values but this model has %d hyperparameters; ",
                         "it must come from a model with the same structure"),
@@ -157,7 +161,8 @@ bruce_fit <- function(d, mesh, spec = bruce_spec(), window = NULL, theta_init = 
   structure(
     list(inla = fit, data = d, mesh = mesh, spde = b$spde, spec = spec, mesh_resolution = mres,
          days = b$days, station_ids = b$station_ids, cov_names = b$cov_names,
-         bias_cols = b$bias_cols, blocks = b$blocks, range_prior = b$range_prior,
+         bias_cols = b$bias_cols, background_bias_col = b$background_bias_col,
+         blocks = b$blocks, range_prior = b$range_prior,
          group_rho_fixed = fixed_rho, drop_stations = drop_stations,
          attempts = do.call(rbind, attempts), status = status, fixed_theta = fix_theta,
          theta_init_source = theta_source,
@@ -206,6 +211,9 @@ build_model <- function(d, mesh, spec, window, drop_stations = NULL) {
   src_used <- d$sources[d$sources$source %in% unique(obs$source), ]
   bias_sources <- src_used$source[src_used$bias]
   bias_cols <- if (length(bias_sources)) make.unique(paste0("bias_", make.names(bias_sources))) else character(0)
+  # optional offset of the background product (relative to the reference networks)
+  bg_col <- if (isTRUE(spec$background_bias) && !is.null(bg)) "bias_background" else character(0)
+  if (length(bg_col) && bg_col %in% bias_cols) stop("A network is called 'background'; rename it", call. = FALSE)
 
   blocks <- list()
   if (!is.null(bg)) {
@@ -224,6 +232,7 @@ build_model <- function(d, mesh, spec, window, drop_stations = NULL) {
     for (k in seq_along(bias_sources)) {
       e[[bias_cols[k]]] <- rep(as.numeric(!is.na(src) && src == bias_sources[k]), n)
     }
+    if (length(bg_col)) e[[bg_col]] <- rep(as.numeric(is.na(src)), n)   # 1 on background rows only
     for (cn in cov_names) e[[cn]] <- df[[cn]]
     e$day_idx <- df$day_idx
     e$station_idx <- if (is.na(src)) rep(NA_integer_, n) else df$station_idx
@@ -262,7 +271,7 @@ build_model <- function(d, mesh, spec, window, drop_stations = NULL) {
   env$ctrl_group <- list(model = "ar1", hyper = list(
     rho = list(prior = "pc.cor1", param = spec$group_rho_prior)))
 
-  terms <- c("intercept", bias_cols, cov_names)
+  terms <- c("intercept", bias_cols, bg_col, cov_names)
   if (spec$station_effect) terms <- c(terms, "f(station_idx, model = 'iid', hyper = hyp_station)")
   if (spec$day_effect) terms <- c(terms, "f(day_idx, model = 'ar1', values = day_values, hyper = hyp_day)")
   terms <- c(terms, "f(s, model = spde_obj, group = s.group, ngroup = n_groups, control.group = ctrl_group)")
@@ -274,13 +283,14 @@ build_model <- function(d, mesh, spec, window, drop_stations = NULL) {
   mean_l <- list(intercept = int_mean, default = 0)
   prec_l <- list(intercept = spec$intercept_prior[2], default = 0.001)
   for (cn in cov_names) { mean_l[[cn]] <- 0; prec_l[[cn]] <- spec$covariate_prec }
-  for (bc in bias_cols) { mean_l[[bc]] <- 0; prec_l[[bc]] <- spec$bias_prec }
+  for (bc in c(bias_cols, bg_col)) { mean_l[[bc]] <- 0; prec_l[[bc]] <- spec$bias_prec }
 
   list(stack = stk, formula = formula, env = env, n_lik = n_lik,
        control_family = control_family,
        control_fixed = list(mean = mean_l, prec = prec_l),
        spde = spde, days = days, station_ids = station_ids, cov_names = cov_names,
        bias_cols = stats::setNames(bias_cols, bias_sources),
+       background_bias_col = if (length(bg_col)) bg_col else NULL,
        blocks = data.frame(likelihood = seq_len(n_lik),
                            tag = vapply(blocks, `[[`, "", "tag"),
                            n = vapply(blocks, function(bl) nrow(bl$df), 0L),

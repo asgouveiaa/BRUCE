@@ -109,3 +109,20 @@ test_that("bruce_update maps a new day with the full fit's hyperparameters", {
   d0 <- d; d0$covariates <- NULL
   expect_error(bruce_update(fit, d0), "Covariates differ")
 })
+
+test_that("background_bias estimates an offset of the background product", {
+  sim2 <- bruce_simulate(n_reference = 12, n_biased = 30, n_days = 5, seed = 4)
+  bg <- sim2$background; bg$value <- bg$value - 1          # background 1 degree too cold
+  d2 <- bruce_data(sim2$obs, sim2$stations, sim2$sources, crs = sim2$crs, background = bg)
+  d2 <- bruce_covariates(d2, sim2$covariates, background_buffer = 4500)
+  m2 <- bruce_mesh(d2)
+  f0 <- bruce_fit(d2, m2, bruce_spec(int_strategy = "eb"))
+  expect_false("bias_background" %in% rownames(f0$inla$summary.fixed))
+  f1 <- bruce_fit(d2, m2, bruce_spec(int_strategy = "eb", background_bias = TRUE))
+  fx <- f1$inla$summary.fixed
+  expect_true("bias_background" %in% rownames(fx))
+  expect_equal(f1$background_bias_col, "bias_background")
+  expect_lt(abs(fx["bias_background", "mean"] - (-1)), 0.6)
+  p <- bruce_predict(f1)                                    # prediction ignores the offset
+  expect_equal(terra::nlyr(p$mean), 5)
+})

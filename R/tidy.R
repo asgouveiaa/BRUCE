@@ -7,7 +7,8 @@ tibble::as_tibble
 #' One row per grid cell and day, ready for `dplyr` and `ggplot2`
 #' (e.g. `geom_raster(aes(x, y, fill = mean))`).
 #'
-#' @param x A `bruce_prediction` (from [bruce_predict()]) or a
+#' @param x A `bruce_prediction` (from [bruce_predict()]), a
+#'   `bruce_heat_index` (from [bruce_heat_index()]) or a
 #'   `bruce_decomposition` (from [bruce_decompose()]).
 #' @param ... Unused.
 #'
@@ -15,6 +16,9 @@ tibble::as_tibble
 #'   projection) and `date`, plus
 #'   * for a prediction: `mean` and, when posterior samples were drawn, `sd`
 #'     and one column per quantile (`q0.05`, `q0.95`, ...);
+#'   * for a heat index: the same, plus one column per threshold with the
+#'     probability of reaching it (`p_ge_36`, ...) and the most probable
+#'     `class` (a factor);
 #'   * for a decomposition: `total`, `covariates`, `field` and one column per
 #'     covariate's contribution (`cov_elev`, ...).
 #'
@@ -41,6 +45,16 @@ as_tibble.bruce_prediction <- function(x, ...) {
   out <- tibble::tibble(x = rep(xy[, 1], nd), y = rep(xy[, 2], nd), date = dates, mean = m)
   if (!is.null(x$sd)) out$sd <- long(x$sd)
   for (q in names(x$quantiles)) out[[q]] <- long(x$quantiles[[q]])
+  out
+}
+
+#' @rdname as_tibble.bruce
+#' @export
+as_tibble.bruce_heat_index <- function(x, ...) {
+  out <- as_tibble.bruce_prediction(x)
+  long <- function(r) as.vector(terra::values(r, mat = TRUE)[x$cells, , drop = FALSE])
+  for (p in names(x$prob)) out[[p]] <- long(x$prob[[p]])
+  out$class <- factor(x$class_labels[long(x$class)], levels = x$class_labels)
   out
 }
 

@@ -1,3 +1,46 @@
+# bruce 0.1.0.13 (desenvolvimento)
+
+* Índice de calor. `bruce_heat_index(t, td)` junta duas predições do
+  `bruce_predict()` (temperatura e ponto de orvalho, mesma grade, com
+  `n_samples > 0` e `keep_samples = TRUE`) e devolve, por pixel e dia: o
+  índice de calor médio, sd e quantis, a probabilidade de passar de cada
+  corte (padrão 36, 40 e 44 °C, as faixas do protocolo de calor do Rio) e a
+  classe mais provável. O ponto de orvalho também pode vir de um raster de
+  outro método, com uma incerteza (`td_sd`). As amostras de T e Td são
+  pareadas como independentes (os modelos são ajustados separados): o mapa
+  médio não muda, o intervalo é aproximado.
+* `heat_index()` (fórmula da NWS, °C, com umidade relativa ou ponto de
+  orvalho) e `rh_from_dewpoint()` (Magnus) ficam disponíveis para usar em
+  estações ou tabelas.
+* `bruce_zonal(..., thresholds = )`: probabilidade de a média da zona passar
+  de cada valor. Com um índice de calor, usa os cortes dele por padrão.
+* `as_tibble()` de um índice de calor traz também as probabilidades e a
+  classe (fator), prontas para o ggplot2.
+
+# bruce 0.1.0.12 (desenvolvimento)
+
+* Nova opção `bruce_spec(background_bias = TRUE)`: o modelo estima um viés
+  do produto de fundo (ERA5-Land, por exemplo) em relação às redes de
+  referência, como já faz com as redes enviesadas, em vez de tratar o fundo
+  como sem viés. O padrão continua `FALSE` (o modelo original). No Rio, o
+  ERA5-Land é mais frio (temperatura) e mais seco (ponto de orvalho) que as
+  estações oficiais e puxava os mapas para o lado dele: na SE 38/2026 o mapa
+  de temperatura ficou 0,57 °C frio nas estações oficiais deixadas de fora; no
+  ponto de orvalho de jan/2026, −0,30 °C. Somar ao fundo a diferença média
+  inteira (+0,70 °C) passou do ponto (+0,34 °C): o deslocamento certo depende
+  de quanto o fundo pesa contra as estações em cada janela, e é isso que a
+  estimativa resolve. O viés entra só na verossimilhança do fundo: os mapas
+  (`bruce_predict`) ficam na escala das redes de referência. Não muda os
+  hiperparâmetros, então θ emprestado com ou sem ele continua valendo.
+
+# bruce 0.1.0.11 (desenvolvimento)
+
+* Correção: com `fix_theta = TRUE`, algumas versões do INLA não devolvem o
+  modo dos hiperparâmetros, e o `bruce_fit()` parava com "`theta_init` has 8
+  values but this model has 0 hyperparameters". Agora o ajuste guarda os
+  valores fixados (com os nomes), e `bruce_update()`, `bruce_cv(fix_theta =
+  TRUE)` e o desvio da estação na escala da leitura voltam a funcionar.
+
 # bruce 0.1.0.10 (desenvolvimento)
 
 Ferramentas para o uso no dia a dia, a partir dos testes de ponto de orvalho e
